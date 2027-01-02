@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>명화 여성 캐릭터 인형 옷입히기</title>
+  <style>
+    :root {
+      --bg-page: #f7f3ed;
+      --bg-panel: #ffffff;
+      --border: #e5dccf;
+      --primary: #8b5e3c;
+      --primary-hover: #734b2e;
+      --accent: #f3e8dc;
+      --text-main: #2e2620;
+      --text-muted: #76685d;
+      --danger: #c04a3a;
+      --shadow: 0 8px 24px rgba(46, 38, 32, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--accent);
+      border: 1px solid var(--border);
+      color: var(--primary);
+      font-size: 0.88rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .timer-badge.warning {
+      background: #fff2f0;
+      border-color: #ebc9c4;
+      color: var(--danger);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f2ebe1;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: #ebc9c4;
+      background: #fff7f6;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #ffeae7;
+    }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(300px, 390px) 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1680px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .stage-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 72px;
+    }
+
+    .doll-selector {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .doll-chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #faf7f2;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .doll-chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* 인형 원본 비율(832x1248 = 2:3) 고정 */
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      aspect-ratio: 2 / 3;
+      background: radial-gradient(circle at 50% 35%, #fffdfa 0%, #f3ece1 100%);
+      border-radius: 16px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .base-doll {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 테두리/그림자 완전 제거 */
+    .equipped-layer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      border: none;
+      outline: none;
+      box-shadow: none;
+      background: transparent;
+    }
+
+    .equipped-layer canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+    }
+
+    .reset-icon-btn {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 20;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1.5px solid #ebc9c4;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--danger);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(46, 38, 32, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .reset-icon-btn:hover {
+      background: #fff2f0;
+      transform: rotate(-20deg) scale(1.05);
+    }
+
+    .reset-icon-btn:active {
+      transform: rotate(-45deg) scale(0.95);
+    }
+
+    .reset-icon-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* 전체 펼쳐보기 의상 패널 */
+    .wardrobe-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .category-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .part-card {
+      position: relative;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: #fffdfa;
+      width: 100%;
+      padding: 6px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .part-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .part-card.equipped {
+      border-color: var(--primary);
+      background: #f9f1e8;
+      box-shadow: 0 0 0 2px rgba(139, 94, 60, 0.16);
+    }
+
+    .part-card.equipped::after {
+      content: "착용중";
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 999px;
+    }
+
+    .part-card canvas {
+      width: 100%;
+      height: 68px;
+      object-fit: contain;
+      background: #f5efe7;
+      border-radius: 8px;
+      padding: 3px;
+    }
+
+    .part-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-align: center;
+      word-break: keep-all;
+      line-height: 1.25;
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .stage-panel {
+        position: static;
+      }
+      .parts-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 5px;
+      }
+    }
+
+    @media (max-width: 540px) {
+      header {
+        padding: 10px 14px;
+      }
+      .title-wrap h1 {
+        font-size: 1rem;
+      }
+      .timer-badge,
+      .btn {
+        font-size: 0.8rem;
+        padding: 6px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <h1>명화 여성 캐릭터 인형 옷입히기</h1>
+    </div>
+    <div class="header-actions">
+      <div class="timer-badge" id="timerBadge" aria-live="polite">
+        남은 시간 <span id="timerDisplay">03:00</span>
+      </div>
+      <a href="../index.html" class="btn btn-primary" id="backToStudyBtn">학습화면으로 돌아가기</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 인형 무대 -->
+    <section class="stage-panel">
+      <div class="doll-selector" id="dollSelector"></div>
+      <div class="stage-wrapper" id="stage">
+        <img id="baseDollImg" class="base-doll" alt="선택한 명화 인형" />
+        <button type="button" class="reset-icon-btn" id="resetBtn" title="Reset" aria-label="Reset">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- 의상 / 액세서리 전체 펼쳐보기 -->
+    <aside class="wardrobe-panel" id="wardrobePanel"></aside>
+  </main>
+
+  <script>
+    /* 3분 제한 타이머 및 자동 복귀 설정 */
+    const TIME_LIMIT_SECONDS = 180; // 3분
+    const PARENT_INDEX_URL = "../index.html";
+    let remainingSeconds = TIME_LIMIT_SECONDS;
+
+    const timerBadgeEl = document.getElementById("timerBadge");
+    const timerDisplayEl = document.getElementById("timerDisplay");
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateTimerUI() {
+      timerDisplayEl.textContent = formatTime(remainingSeconds);
+      timerBadgeEl.classList.toggle("warning", remainingSeconds <= 30);
+    }
+
+    function startCountdown() {
+      updateTimerUI();
+      const timerId = setInterval(() => {
+        remainingSeconds -= 1;
+        if (remainingSeconds <= 0) {
+          remainingSeconds = 0;
+          updateTimerUI();
+          clearInterval(timerId);
+          window.location.href = PARENT_INDEX_URL;
+          return;
+        }
+        updateTimerUI();
+      }, 1000);
+    }
+
+    const DOLLS = [
+      { id: "ribbon", name: "리본 소녀", src: "./assets/명화인형_리본소녀.png" },
+      { id: "mucha", name: "알폰스 무하", src: "./assets/명화인형_알폰스무하.png" },
+      { id: "meninas", name: "라스 메니나스 공주", src: "./assets/명화인형_라스메니나스_공주.png" },
+      { id: "monalisa", name: "모나리자", src: "./assets/명화인형_모나리자.png" },
+      { id: "frida", name: "프리다 칼로", src: "./assets/명화인형_프리다칼로.png" },
+      { id: "venus", name: "비너스의 탄생", src: "./assets/명화인형_비너스의탄생.png" }
+    ];
+
+    const CATEGORIES = [
+      {
+        id: "head",
+        label: "머리장식",
+        src: "./assets/명화인형_머리장식10종_최신.png",
+        defaultX: 0.50,
+        defaultY: 0.118,
+        defaultW: 0.26,
+        zIndex: 14,
+        items: [{"x": 95, "y": 76, "w": 147, "h": 94, "label": "금 왕관", "wPct": 0.22, "yPct": 0.088}, {"x": 331, "y": 94, "w": 165, "h": 105, "label": "실버 티아라", "wPct": 0.24, "yPct": 0.105}, {"x": 575, "y": 109, "w": 186, "h": 146, "label": "골드 코코슈니크", "wPct": 0.27, "yPct": 0.115}, {"x": 816, "y": 103, "w": 214, "h": 142, "label": "장미 화관", "wPct": 0.29, "yPct": 0.118}, {"x": 1068, "y": 122, "w": 228, "h": 135, "label": "데이지 화관", "wPct": 0.29, "yPct": 0.12}, {"x": 63, "y": 460, "w": 200, "h": 98, "label": "진주 체인 티아라", "wPct": 0.26, "yPct": 0.118}, {"x": 310, "y": 448, "w": 211, "h": 135, "label": "월계관", "wPct": 0.28, "yPct": 0.12}, {"x": 588, "y": 439, "w": 192, "h": 149, "label": "빨간 리본 머리띠", "wPct": 0.26, "yPct": 0.12}, {"x": 823, "y": 438, "w": 203, "h": 143, "label": "나비 진주 머리띠", "wPct": 0.27, "yPct": 0.118}, {"x": 1084, "y": 446, "w": 192, "h": 137, "label": "하늘 보석 머리띠", "wPct": 0.26, "yPct": 0.118}]
+      },
+      {
+        id: "necklace",
+        label: "목걸이",
+        src: "./assets/명화인형_목걸이5종_최신.png",
+        defaultX: 0.50,
+        defaultY: 0.300,
+        defaultW: 0.185,
+        zIndex: 13,
+        items: [{"x": 39, "y": 292, "w": 249, "h": 147, "label": "진주 목걸이", "wPct": 0.185, "yPct": 0.295}, {"x": 300, "y": 292, "w": 245, "h": 204, "label": "루비 골드 목걸이", "wPct": 0.18, "yPct": 0.312}, {"x": 557, "y": 292, "w": 244, "h": 136, "label": "사파이어 실버 초커", "wPct": 0.18, "yPct": 0.298}, {"x": 814, "y": 292, "w": 245, "h": 154, "label": "옥·산호 구슬 목걸이", "wPct": 0.185, "yPct": 0.3}, {"x": 1071, "y": 292, "w": 244, "h": 210, "label": "꽃 로켓 목걸이", "wPct": 0.18, "yPct": 0.318}]
+      },
+      {
+        id: "top",
+        label: "상의",
+        src: "./assets/명화인형_상의5종_최신.png",
+        defaultX: 0.50,
+        defaultY: 0.390,
+        defaultW: 0.38,
+        zIndex: 11,
+        conflicts: ["dress"],
+        items: [{"x": 32, "y": 258, "w": 246, "h": 229, "label": "초록 코르셋 블라우스", "wPct": 0.38, "yPct": 0.388}, {"x": 291, "y": 241, "w": 248, "h": 241, "label": "네이비·골드 재킷", "wPct": 0.39, "yPct": 0.385}, {"x": 548, "y": 258, "w": 263, "h": 205, "label": "아이보리 프릴 블라우스", "wPct": 0.4, "yPct": 0.378}, {"x": 820, "y": 256, "w": 236, "h": 260, "label": "꽃 자수 튜닉", "wPct": 0.37, "yPct": 0.4}]
+      },
+      {
+        id: "skirt",
+        label: "하의·치마",
+        src: "./assets/명화인형_하의치마5종_최신.png",
+        defaultX: 0.50,
+        defaultY: 0.610,
+        defaultW: 0.42,
+        zIndex: 9,
+        conflicts: ["dress"],
+        items: [{"x": 33, "y": 214, "w": 232, "h": 328, "label": "브라운 자수 치마", "wPct": 0.41, "yPct": 0.61}, {"x": 277, "y": 214, "w": 237, "h": 328, "label": "블루 벨벳 치마", "wPct": 0.41, "yPct": 0.61}, {"x": 525, "y": 214, "w": 294, "h": 328, "label": "아이보리 궁정 치마", "wPct": 0.46, "yPct": 0.61}, {"x": 827, "y": 214, "w": 248, "h": 328, "label": "빨간 꽃무늬 치마", "wPct": 0.42, "yPct": 0.61}, {"x": 1081, "y": 214, "w": 231, "h": 328, "label": "라벤더 드레이프 치마", "wPct": 0.41, "yPct": 0.61}]
+      },
+      {
+        id: "dress",
+        label: "원피스",
+        src: "./assets/명화인형_원피스7종_최신.png",
+        defaultX: 0.50,
+        defaultY: 0.515,
+        defaultW: 0.44,
+        zIndex: 10,
+        conflicts: ["top", "skirt"],
+        items: [{"x": 89, "y": 47, "w": 207, "h": 325, "label": "올리브 르네상스 드레스", "wPct": 0.44, "yPct": 0.515}, {"x": 725, "y": 46, "w": 206, "h": 324, "label": "피치 여신 드레스", "wPct": 0.44, "yPct": 0.518}, {"x": 1014, "y": 45, "w": 259, "h": 329, "label": "아이보리 리본 드레스", "wPct": 0.55, "hPct": 0.515, "yPct": 0.538, "xPct": 0.5}, {"x": 244, "y": 393, "w": 217, "h": 335, "label": "그린 꽃 자수 드레스", "wPct": 0.48, "hPct": 0.525, "yPct": 0.542, "xPct": 0.5}, {"x": 577, "y": 394, "w": 195, "h": 333, "label": "골드·로즈 드레스", "wPct": 0.43, "yPct": 0.518}]
+      }
+    ];
+
+    const dollSelectorEl = document.getElementById("dollSelector");
+    const baseDollImg = document.getElementById("baseDollImg");
+    const stageEl = document.getElementById("stage");
+    const wardrobePanelEl = document.getElementById("wardrobePanel");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const imageCache = new Map();
+    const equipped = {}; // { [categoryId]: { index, label, el } }
+
+    function loadImage(src) {
+      if (imageCache.has(src)) return imageCache.get(src);
+      const promise = new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("이미지 로드 실패: " + src));
+        img.src = src;
+      });
+      imageCache.set(src, promise);
+      return promise;
+    }
+
+    function renderDollSelector() {
+      dollSelectorEl.innerHTML = "";
+      DOLLS.forEach((doll, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "doll-chip" + (idx === 0 ? " active" : "");
+        btn.textContent = doll.name;
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".doll-chip").forEach((c) => c.classList.remove("active"));
+          btn.classList.add("active");
+          baseDollImg.src = doll.src;
+          baseDollImg.alt = doll.name;
+        });
+        dollSelectorEl.appendChild(btn);
+      });
+      baseDollImg.src = DOLLS[0].src;
+      baseDollImg.alt = DOLLS[0].name;
+    }
+
+    function createSlicedCanvas(img, rect) {
+      const canvas = document.createElement("canvas");
+      canvas.width = rect.w;
+      canvas.height = rect.h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+      return canvas;
+    }
+
+    function unequipCategory(catId) {
+      if (equipped[catId]) {
+        equipped[catId].el.remove();
+        delete equipped[catId];
+      }
+    }
+
+    function syncAllCardHighlights() {
+      wardrobePanelEl.querySelectorAll(".part-card").forEach((card) => {
+        const catId = card.dataset.catId;
+        const idx = parseInt(card.dataset.index, 10);
+        const activeIdx = equipped[catId] ? equipped[catId].index : -1;
+        card.classList.toggle("equipped", idx === activeIdx);
+      });
+    }
+
+    function toggleEquipItem(img, cat, rect, index) {
+      if (equipped[cat.id] && equipped[cat.id].index === index) {
+        unequipCategory(cat.id);
+        syncAllCardHighlights();
+        return;
+      }
+
+      unequipCategory(cat.id);
+
+      if (Array.isArray(cat.conflicts)) {
+        cat.conflicts.forEach((conflictId) => unequipCategory(conflictId));
+      }
+
+      const layer = document.createElement("div");
+      layer.className = "equipped-layer";
+
+      const canvas = createSlicedCanvas(img, rect);
+      const wPct = (rect.wPct ?? cat.defaultW) * 100;
+      const xPct = (rect.xPct ?? cat.defaultX) * 100;
+      const yPct = (rect.yPct ?? cat.defaultY) * 100;
+
+      layer.style.width = `${wPct}%`;
+      if (rect.hPct !== undefined) {
+        layer.style.height = `${rect.hPct * 100}%`;
+      }
+      layer.style.left = `${xPct}%`;
+      layer.style.top = `${yPct}%`;
+      layer.style.zIndex = String(cat.zIndex);
+
+      layer.appendChild(canvas);
+      stageEl.appendChild(layer);
+
+      equipped[cat.id] = {
+        index,
+        label: rect.label || `${cat.label} ${index + 1}`,
+        el: layer
+      };
+      syncAllCardHighlights();
+    }
+
+    async function renderAllCategories() {
+      wardrobePanelEl.innerHTML = "";
+      for (const cat of CATEGORIES) {
+        const section = document.createElement("section");
+        section.className = "category-section";
+
+        const grid = document.createElement("div");
+        grid.className = "parts-grid";
+        section.appendChild(grid);
+        wardrobePanelEl.appendChild(section);
+
+        try {
+          const img = await loadImage(cat.src);
+          cat.items.forEach((rect, i) => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "part-card";
+            card.dataset.catId = cat.id;
+            card.dataset.index = String(i);
+
+            const previewCanvas = createSlicedCanvas(img, rect);
+            const label = document.createElement("span");
+            label.className = "part-label";
+            label.textContent = rect.label || `${cat.label} ${i + 1}`;
+
+            card.appendChild(previewCanvas);
+            card.appendChild(label);
+            card.addEventListener("click", () => toggleEquipItem(img, cat, rect, i));
+            grid.appendChild(card);
+          });
+        } catch (err) {
+          grid.innerHTML = `<div style="grid-column:1/-1;padding:10px;color:#c04a3a;font-size:0.8rem;">
+            이미지 로드 실패: <code>${cat.src}</code>
+          </div>`;
+        }
+      }
+      syncAllCardHighlights();
+    }
+
+    resetBtn.addEventListener("click", () => {
+      Object.keys(equipped).forEach((catId) => unequipCategory(catId));
+      syncAllCardHighlights();
+    });
+
+    renderDollSelector();
+    renderAllCategories();
+    startCountdown();
+  </script>
+</body>
+</html>

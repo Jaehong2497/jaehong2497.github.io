@@ -418,6 +418,22 @@
       font-size: 1.45rem;
       transform: rotate(18deg);
     }
+    .dock-play-btn.locked {
+      background: linear-gradient(180deg, #E2DCE6 0%, #C5BACB 100%);
+      border-color: #FFFFFF;
+      color: #6E5D75;
+      box-shadow: inset 0 3px 5px rgba(255,255,255,0.5), 0 5px 0 #9D8FA6;
+    }
+    .dock-play-btn.locked::after {
+      content: "🔒";
+      top: -12px;
+      right: -6px;
+      font-size: 1.25rem;
+      transform: none;
+    }
+    .dock-play-btn.unlocked {
+      animation: sparklePulse 1.4s ease-in-out infinite;
+    }
 
     /* ===== TRACE SCREEN (Tablet Landscape 2-Column + Magic Mirror Frame) ===== */
     #screenTrace.active {
@@ -671,16 +687,23 @@
     }
 
     .celeb-action-bar {
-      display: none;
+      display: flex;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      min-height: 54px;
       align-items: center;
       justify-content: center;
       gap: 12px;
       flex-wrap: wrap;
       flex-shrink: 0;
-      animation: bouncePop 0.28s ease;
+      transition: opacity 0.2s ease;
     }
     .celeb-action-bar.show {
-      display: flex;
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      animation: bouncePop 0.28s ease;
     }
 
     /* Jelly Tool Buttons */
@@ -1276,6 +1299,10 @@
           <button class="order-toggle-btn active" id="btnOrderRandom">🎲 랜덤</button>
           <button class="order-toggle-btn" id="btnOrderSeq">🔢 순서대로</button>
         </div>
+        <button class="dock-play-btn locked" id="btnGoGame" aria-label="옷 입히기 게임하기">
+          <span id="gameBtnIcon">🔒</span>
+          <span id="gameBtnText">게임 (0/3)</span>
+        </button>
       </div>
     </section>
 
@@ -1468,7 +1495,7 @@
     ========================================================================= */
     const APP_DATA = {
       settings: {
-        gameUnlockThreshold: 4,      // 글자 4개 완성마다 미니게임 반짝임 활성화 (3~5 권장)
+        gameUnlockThreshold: 3,      // 최소 3회 학습 시 게임 잠금 해제
         hitRadiusRatio: 0.145,       // 38개월 유아용 넉넉한 선 주변 허용 반경 (캔버스 짧은 변 비율)
         strokePassRatio: 0.95,       // 순차 체크포인트 95% 이상(마지막 지점까지) 도달 시 획 완성
         guideStepSpeed: 0.018,       // 시범 아이콘 이동 속도
@@ -1796,6 +1823,7 @@
       queuePos: 0,         // orderQueue 내 현재 위치
       completedSinceGame: 0,
       gameUnlocked: false,
+      pendingGameLaunch: false,
       completedChars: {},
       lastLearnedPool: [] // 풍선 게임에 방금 학습한 글자 우선 노출용
     };
@@ -2919,22 +2947,49 @@
         const key = getCurrentCharKey();
         appState.completedChars[key] = true;
 
+        const target = APP_DATA.settings.gameUnlockThreshold || 3;
+        appState.completedSinceGame = (appState.completedSinceGame || 0) + 1;
+        if (appState.completedSinceGame >= target) {
+          appState.gameUnlocked = true;
+        }
+        saveProgress();
+        updateGameBtnUI();
+
         const isEn = item.lang && item.lang.startsWith("en");
         const repeatText = item.speak || item.word || item.char;
 
-        document.getElementById("hintBadge").textContent = `🎉 ${item.char} 완성! 잠시 후 다음 글자로 가요!`;
+        const shouldAutoLaunchGame = appState.pendingGameLaunch && appState.completedSinceGame >= target;
+
+        if (shouldAutoLaunchGame) {
+          document.getElementById("hintBadge").textContent = `🎉 3회 학습 완료! 잠시 후 옷 입히기 게임으로 이동해요!`;
+        } else {
+          document.getElementById("hintBadge").textContent = `🎉 ${item.char} 완성! 잠시 후 다음 글자로 가요!`;
+        }
         document.getElementById("celebActionBar").classList.add("show");
 
         setTimeout(() => {
-          SoundEngine.speakText(repeatText, isEn ? "en-US" : "ko-KR");
+          if (shouldAutoLaunchGame) {
+            SoundEngine.speakText("우와! 3번 다 그렸어요! 옷 입히기 게임으로 출발!", "ko-KR");
+          } else {
+            SoundEngine.speakText(repeatText, isEn ? "en-US" : "ko-KR");
+          }
         }, 280);
 
-        // 약 2초 후 자동으로 다음 글자로 이동 (직접 버튼 클릭 시 cancelAutoAdvance()로 즉시 취소)
+        // 약 2초 후 자동 이동 (게임 버튼으로 진입해 3회 달성 시 게임 화면으로 이동)
         cancelAutoAdvance();
         autoAdvanceTimer = setTimeout(() => {
           autoAdvanceTimer = null;
           if (appState.screen === "trace" && isCharComplete) {
-            goNextCharacter();
+            if (shouldAutoLaunchGame) {
+              appState.pendingGameLaunch = false;
+              appState.completedSinceGame = 0;
+              appState.gameUnlocked = false;
+              saveProgress();
+              updateGameBtnUI();
+              window.location.href = "./clothes/index.html";
+            } else {
+              goNextCharacter();
+            }
           }
         }, 2100);
       }
@@ -3014,6 +3069,28 @@
       const btnSeq = document.getElementById("btnOrderSeq");
       if (btnRand) btnRand.classList.toggle("active", appState.orderMode === "random");
       if (btnSeq) btnSeq.classList.toggle("active", appState.orderMode === "ordered");
+    }
+
+    function updateGameBtnUI() {
+      const btn = document.getElementById("btnGoGame");
+      const icon = document.getElementById("gameBtnIcon");
+      const text = document.getElementById("gameBtnText");
+      if (!btn || !icon || !text) return;
+
+      const target = APP_DATA.settings.gameUnlockThreshold || 3;
+      const count = Math.min(appState.completedSinceGame || 0, target);
+      const isUnlocked = appState.gameUnlocked || count >= target;
+
+      btn.classList.toggle("locked", !isUnlocked);
+      btn.classList.toggle("unlocked", isUnlocked);
+
+      if (isUnlocked) {
+        icon.textContent = "👗";
+        text.textContent = `옷 입히기 게임! (${target}/${target})`;
+      } else {
+        icon.textContent = "🔒";
+        text.textContent = `게임 (${count}/${target})`;
+      }
     }
 
     function goNextCharacter() {
@@ -3153,6 +3230,7 @@
     document.getElementById("btnHome").addEventListener("click", () => {
       SoundEngine.unlockOnGesture();
       SoundEngine.sfxClick();
+      appState.pendingGameLaunch = false;
       showScreen("home");
     });
 
@@ -3269,10 +3347,38 @@
       _bgmBtn.classList.toggle("is-off", !appState.bgmEnabled || appState.muted);
     });
 
+    document.getElementById("btnGoGame").addEventListener("click", () => {
+      SoundEngine.unlockOnGesture();
+      const target = APP_DATA.settings.gameUnlockThreshold || 3;
+      const count = appState.completedSinceGame || 0;
+
+      if (appState.gameUnlocked || count >= target) {
+        SoundEngine.sfxClick();
+        appState.pendingGameLaunch = false;
+        appState.completedSinceGame = 0;
+        appState.gameUnlocked = false;
+        saveProgress();
+        updateGameBtnUI();
+        window.location.href = "./clothes/index.html";
+      } else {
+        const remain = Math.max(1, target - count);
+        SoundEngine.sfxClick();
+        appState.pendingGameLaunch = true;
+        appState.orderMode = "random";
+        saveProgress();
+        updateOrderToggleUI();
+        SoundEngine.speakText(`글자를 ${remain}번만 따라 그리면 게임이 시작돼요!`, "ko-KR");
+
+        const randomCatObj = LEARNING_CATEGORIES[Math.floor(Math.random() * LEARNING_CATEGORIES.length)];
+        selectCategory(randomCatObj.id);
+      }
+    });
+
     // Initialize
     loadProgress();
     applyCategoryTheme(appState.category);
     updateOrderToggleUI();
+    updateGameBtnUI();
     renderCatPills();
   </script>
 </body>
